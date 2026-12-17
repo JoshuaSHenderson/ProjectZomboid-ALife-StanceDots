@@ -37,6 +37,27 @@ assert(status({ factionId = "raiders" }) == "hostile")
 assert(status({ factionId = "militia" }) == "careful")
 assert(status({ factionId = "guard" }) == "allied")
 
+-- checkpoint factions and outpost guards (A-Life's server-only Checkpoints, mirrored)
+local cordon = { general = { checkpoint = true }, spawn = { natural = false, peaceable = true } }
+local lookup = ProjectALife.Catalog.faction
+ProjectALife.Catalog.faction = function(id) if id == "cordon" then return cordon end return lookup(id) end
+assert(status({ factionId = "cordon" }) == "hostile")
+assert(status({ factionId = "cordon", memory = { hostileOverride = false } }) == "friendly")
+assert(status({ factionId = "ranger", memory = { outpostId = 7 } }) == "hostile")
+-- ...unless the faction itself names you a friend (A-Life's Fairness)
+ProjectALife.RelationLayers = { towardPlayer = function(faction)
+    if faction == friendlyFaction then return "friendly", "faction" end
+    return "hostile", "faction"
+end }
+assert(status({ factionId = "ranger", memory = { outpostId = 7 } }) == "friendly")
+assert(status({ factionId = "raiders", memory = { outpostId = 7 } }) == "hostile")
+ProjectALife.RelationLayers = nil
+SandboxVars = { ALife = { Outposts_BridgeHostile = false } }
+assert(status({ factionId = "cordon" }) == "careful")
+assert(status({ factionId = "ranger", memory = { outpostId = 7 } }) == "friendly")
+SandboxVars = nil
+reset()
+
 -- authored spawn stance beats the faction default
 assert(status({ factionId = "raiders", memory = { spawnStance = "neutral" } }) == "neutral")
 
@@ -83,6 +104,12 @@ ProjectALife.Relations = { playerStance = function() return "friendly" end }
 ProjectALife.Party = { friendly = function(record) return record.uid == "pal" end }
 assert(status({ uid = "pal", factionId = "ranger" }) == "companion")
 assert(status({ uid = "other", factionId = "ranger" }) == "friendly")
+-- A-Life 1.5 companions: owned by you shows blue, owned by someone else does not
+ProjectALife.Companions = { playerStance = function(record)
+    return record.memory and record.memory.companion and record.memory.companion.owner == "sp:0" and "friendly" or nil
+end }
+assert(status({ uid = "c1", factionId = "ranger", memory = { companion = { owner = "sp:0" } } }) == "companion")
+assert(status({ uid = "c2", factionId = "ranger", memory = { companion = { owner = "bob" } } }) == "friendly")
 reset()
 
 -- Jeem: residents of your base, allies, and attackers from friendly factions
@@ -116,6 +143,13 @@ SandboxVars = { ALifeStanceDots = { Style = 1, HeadHeight = 2.0 } }
 icons, height = Dots.options()
 assert(icons == false and height == 2.0)
 SandboxVars = nil
+
+-- icons over heads off: render draws nothing (map icons are separate)
+Dots.settings.overhead = false
+getSpecificPlayer = function() error("render should not run") end
+Dots.render()
+Dots.settings.overhead = true
+getSpecificPlayer = nil
 
 -- Viewpoint add-on: 3D projection only while Viewpoint's 3D view is on
 local VPFILE = MODFILE:gsub("mods/ALifeStanceDots/42/media/lua/client/ALifeStanceDots/ALifeStanceDots%.lua$",
@@ -217,21 +251,96 @@ table.remove(records)
 records[#records + 1] = { uid = "home", factionId = "ranger", worldPosition = { x = 900, y = 0 },
     memory = { jimmyResident = {} } }
 Map.deaths = {}
--- server sandbox options cap the player's picks
-SandboxVars = { ALifeStanceDots = { MapMaxRange = 10, MapForceLineOfSight = true, MapResidentsAnywhere = false } }
-local capped = Map.limit(with({ range = 1000 }))
-assert(capped.range == 10 and capped.lineOfSight and not capped.residentsAnywhere and capped.enabled)
-SandboxVars.ALifeStanceDots = { MapEnabled = false }
-assert(Map.limit(with({})).enabled == false)
-assert(Map.read().range == 100)
--- statuses: the player's ticks in singleplayer, the server's in multiplayer
-SandboxVars.ALifeStanceDots = { MapShowHostile = false }
-assert(Map.limit(with({})).show.hostile == true)
-isClient = function() return true end
-local served = Map.limit(with({ show = {} }))
-assert(served.show.hostile == false and served.show.friendly == true and served.show.resident == true)
-isClient = function() return false end
+-- sandbox dropdowns: 1 On (Enforced), 2 Off (Enforced), 3 Not Enforced
+SandboxVars = { ALifeStanceDots = { Overhead = 3, Map = 3, MapSeenOnly = 3, MapResidentsFar = 3 } }
+local mine = Map.limit(with({ overhead = false, lineOfSight = true, residentsAnywhere = false }))
+assert(mine.overhead == false and mine.enabled and mine.lineOfSight and not mine.residentsAnywhere)
+SandboxVars.ALifeStanceDots = { Overhead = 2, Map = 2, MapSeenOnly = 1, MapResidentsFar = 2 }
+local off = Map.limit(with({ overhead = true }))
+assert(off.overhead == false and off.enabled == false and off.lineOfSight and not off.residentsAnywhere)
+assert(Map.read().overhead == false and Dots.overheadOn() == false)
+SandboxVars.ALifeStanceDots = { Overhead = 1, MapSeenOnly = 2 }
+local on = Map.limit(with({ overhead = false, lineOfSight = true }))
+assert(on.overhead == true and on.lineOfSight == false)
+-- statuses: forced either way, otherwise the player's tick
+SandboxVars.ALifeStanceDots = { MapHostile = 2, MapFriendly = 1, MapNeutral = 3 }
+local statuses = Map.limit(with({ show = { hostile = true, friendly = false, neutral = false } }))
+assert(statuses.show.hostile == false and statuses.show.friendly == true and statuses.show.neutral == false)
+-- numbers: the server's only with the override tick; the range is always capped
+SandboxVars.ALifeStanceDots = { MapMaxRange = 50, MapSize = 2, MapSize_Override = true, MapMemory = 60 }
+local numbers = Map.limit(with({ range = 100, size = 1, memory = 5 }))
+assert(numbers.range == 50 and numbers.size == 2 and numbers.memory == 5)
+SandboxVars.ALifeStanceDots = { MapMaxRange = 50, MapMaxRange_Override = true }
+assert(Map.limit(with({ range = 10 })).range == 50)
+-- what the player's Options > Mods greys out
+SandboxVars.ALifeStanceDots = { Overhead = 2, Map = 3, MapSize_Override = true, MapMemory_Override = false }
+assert(Map.forced("Overhead") and not Map.forced("Map") and Map.forced("MapSize") and not Map.forced("MapMemory"))
+-- a save made before these options existed: the player's settings stand
+SandboxVars.ALifeStanceDots = {}
+assert(Map.limit(with({ overhead = false, range = 80 })).overhead == false)
+assert(Map.limit(with({ range = 80 })).range == 80)
 SandboxVars = nil
+assert(not Map.forced("Overhead"))
+assert(Map.read().range == 100)
+-- section headings are added to every copy of the sandbox settings table
+local pages = Map.addHeadings({ { settings = { { name = "ALifeStanceDots.Overhead" }, { name = "ALifeStanceDots.Style" },
+    { name = "ALifeStanceDots.MapMaxRange" }, { name = "ALifeStanceDots.MapMaxRange_Override" }, { name = "Other.Map" } } } })
+local list = pages[1].settings
+assert(list[1].title == "ALifeStanceDots_Overhead" and list[2].title == nil)
+assert(list[3].title == "ALifeStanceDots_MapMaxRange" and list[4].title == nil and list[5].title == nil)
+-- a number that happens to equal a mode value is not forced without its tick
+SandboxVars = { ALifeStanceDots = { MapSize = 1.0, MapDeathMinutes = 2, MapSize_Override = false } }
+assert(not Map.forced("MapSize") and not Map.forced("MapDeathMinutes"))
+SandboxVars.ALifeStanceDots.MapSize_Override = true
+assert(Map.forced("MapSize"))
+SandboxVars = nil
+
+-- shipped defaults: the server decides everything (dropdowns On (Enforced), overrides ticked),
+-- except "only NPCs players have seen", Off (Enforced) to keep every NPC in range on the map
+local OPTFILE = MODFILE:gsub("lua/client/ALifeStanceDots/ALifeStanceDots%.lua$", "sandbox-options.txt")
+local optfile = assert(io.open(OPTFILE, "r")):read("*a")
+for name, body in optfile:gmatch("option ALifeStanceDots%.([%w_]+) = (%b{})") do
+    local default = body:match("default = ([^,\n]+)")
+    if body:find("ALifeStanceDots.Mode") then
+        assert(default == (name == "MapSeenOnly" and "2" or "1"), name .. " default " .. tostring(default))
+    elseif name:find("_Override$") then
+        assert(default == "true", name .. " default " .. tostring(default))
+    end
+end
+assert(optfile:find("MapMaxRange = {%s*type = integer, min = 10, max = 250, default = 100"))
+
+-- admin panel: headings go in and everything under them moves down
+local function element(y)
+    local e = { y = y, x = 100, w = 40 }
+    function e:getY() return self.y end
+    function e:setY(v) self.y = v end
+    function e:getX() return self.x end
+    function e:setX(v) self.x = v end
+    function e:getWidth() return self.w end
+    function e:initialise() end
+    return e
+end
+UIFont = { Large = "large" }
+getTextManager = function() return { getFontHeight = function() return 20 end } end
+getText = function(key) return key end
+ISLabel = { new = function(_, x, y, h, text) local e = element(y); e.text = text; return e end }
+local added, scroll = {}, 300
+local adminPanel = { settingNames = { "ALifeStanceDots.Overhead", "ALifeStanceDots.Style", "ALifeStanceDots.MapMaxRange" },
+    labels = { ["ALifeStanceDots.Overhead"] = element(10), ["ALifeStanceDots.Style"] = element(40),
+        ["ALifeStanceDots.MapMaxRange"] = element(70) },
+    controls = { ["ALifeStanceDots.Overhead"] = element(10), ["ALifeStanceDots.Style"] = element(40),
+        ["ALifeStanceDots.MapMaxRange"] = element(70) },
+    addChild = function(_, child) added[#added + 1] = child end,
+    getScrollHeight = function() return scroll end, setScrollHeight = function(_, h) scroll = h end }
+Map.headAdminPanel(adminPanel)
+assert(#added == 2 and added[1].text == "Sandbox_Title_ALifeStanceDots_Overhead" and added[1].y == 18)
+assert(adminPanel.labels["ALifeStanceDots.Overhead"].y == 46 and adminPanel.controls["ALifeStanceDots.Style"].y == 76)
+assert(added[2].y == 70 + 36 + 8 and adminPanel.labels["ALifeStanceDots.MapMaxRange"].y == 70 + 72)
+assert(scroll == 372)
+added = {}
+Map.headAdminPanel({ settingNames = { "Other.Thing" } })   -- other pages untouched
+assert(#added == 0)
+UIFont, getTextManager, getText, ISLabel = nil, nil, nil, nil
 reset()
 
 print("stance_spec: ok")

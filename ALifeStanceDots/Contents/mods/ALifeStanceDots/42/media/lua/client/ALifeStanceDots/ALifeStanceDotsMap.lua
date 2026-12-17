@@ -22,6 +22,7 @@ Map.ICON_PX = 12              -- at 1080p, before the size option
 
 -- Fallbacks; the Mod Options below win when the game has them.
 Map.settings = {
+    overhead = ALifeStanceDots.settings.overhead ~= false,   -- icons over NPC heads
     enabled = true,
     show = { hostile = true, careful = true, neutral = true, friendly = true,
         allied = true, companion = true, resident = true },
@@ -43,23 +44,61 @@ local function call(fn, ...)
     return nil
 end
 
--- The server's sandbox options cap what each player picks. Which statuses
--- show is the player's call in singleplayer and the server's in multiplayer.
-function Map.limit(settings)
-    local vars = type(SandboxVars) == "table" and type(SandboxVars.ALifeStanceDots) == "table"
+local function sandbox()
+    return type(SandboxVars) == "table" and type(SandboxVars.ALifeStanceDots) == "table"
         and SandboxVars.ALifeStanceDots or nil
+end
+
+-- Player settings set by a sandbox dropdown: 1 On (Enforced), 2 Off (Enforced), 3 Not Enforced.
+Map.MODE_KEYS = { overhead = "Overhead", enabled = "Map", lineOfSight = "MapSeenOnly",
+    residentsAnywhere = "MapResidentsFar" }
+-- Player settings set by a sandbox number with a <key>_Override tick under it.
+Map.NUMBER_KEYS = { range = "MapMaxRange", memory = "MapMemory", deathMinutes = "MapDeathMinutes",
+    size = "MapSize", miniSize = "MapMiniSize" }
+Map.FORCE_ON, Map.FORCE_OFF, Map.NOT_ENFORCED = 1, 2, 3
+
+local function statusKey(status) return "Map" .. Map.SANDBOX_NAMES[status] end
+
+local function forcedValue(vars, key)
+    local mode = tonumber(vars[key])
+    if mode == Map.FORCE_ON then return true end
+    if mode == Map.FORCE_OFF then return false end
+    return nil
+end
+
+-- Does the server decide this sandbox option for everyone?
+function Map.forced(key)
+    local vars = sandbox()
+    if vars == nil then return false end
+    for _, number in pairs(Map.NUMBER_KEYS) do
+        if number == key then return vars[key .. "_Override"] == true end   -- a number is never a mode
+    end
+    return forcedValue(vars, key) ~= nil
+end
+
+-- The server's value where it forces one, otherwise the player's. The map
+-- range stays capped by the server's number even when not overridden.
+-- Saves made before an option existed have no value for it: the player's stands.
+function Map.limit(settings)
+    local vars = sandbox()
     if vars == nil then return settings end
-    local limited = {}
+    local limited, show = {}, {}
     for key, value in pairs(settings) do limited[key] = value end
-    if vars.MapEnabled == false then limited.enabled = false end
-    local cap = tonumber(vars.MapMaxRange)
-    if cap ~= nil then limited.range = math.min(limited.range, cap) end
-    if vars.MapForceLineOfSight == true then limited.lineOfSight = true end
-    if vars.MapResidentsAnywhere == false then limited.residentsAnywhere = false end
-    if type(isClient) == "function" and isClient() then
-        limited.show = {}
-        for _, status in ipairs(Map.ORDER) do
-            limited.show[status] = vars["MapShow" .. Map.SANDBOX_NAMES[status]] ~= false
+    for status, value in pairs(settings.show or {}) do show[status] = value end
+    limited.show = show
+    for field, key in pairs(Map.MODE_KEYS) do
+        local forced = forcedValue(vars, key)
+        if forced ~= nil then limited[field] = forced end
+    end
+    for _, status in ipairs(Map.ORDER) do
+        local forced = forcedValue(vars, statusKey(status))
+        if forced ~= nil then show[status] = forced end
+    end
+    for field, key in pairs(Map.NUMBER_KEYS) do
+        local server = tonumber(vars[key])
+        if server ~= nil and vars[key .. "_Override"] == true then limited[field] = server
+        elseif server ~= nil and field == "range" then
+            limited.range = math.min(tonumber(limited.range) or server, server)
         end
     end
     return limited
@@ -72,6 +111,7 @@ function Map.read()
         show[status] = options.statuses:getValue(index) == true
     end
     return Map.limit({
+        overhead = options.overhead:getValue() == true,
         enabled = options.enabled:getValue() == true,
         show = show,
         range = tonumber(options.range:getValue()) or Map.settings.range,
@@ -275,9 +315,95 @@ local function hook(class, name, mini)
     end
 end
 
+-- Grey out in Options > Mods each setting the server decides.
+-- ponytail: checked once at game start; a sandbox change on a running server
+-- shows here after a rejoin (the values themselves apply at once).
+function Map.lockOptions()
+    if options == nil then return end
+    for _, keys in ipairs({ Map.MODE_KEYS, Map.NUMBER_KEYS }) do
+        for field, key in pairs(keys) do
+            if options[field] ~= nil then options[field]:setEnabled(not Map.forced(key)) end
+        end
+    end
+    for _, status in ipairs(Map.ORDER) do
+        options.statuses:setEnabled("IGUI_ALifeStanceDots_Status_" .. status, not Map.forced(statusKey(status)))
+    end
+end
+
+-- Section headings on our sandbox page, as vanilla pages have. The game only
+-- heads the settings its own table names (setting.title -> Sandbox_Title_<title>)
+-- and hands each screen a copy of that table, so add ours to every copy.
+-- The New Game sandbox screen draws them; the admin panel and the host's
+-- server settings screen draw no headings for mod pages.
+Map.HEADINGS = { Overhead = "Overhead", HeadHeight = "HeadHeight", Map = "Map", MapHostile = "MapStatuses",
+    MapMaxRange = "MapMaxRange", MapMemory = "MapMemory", MapDeathMinutes = "MapDeathMinutes",
+    MapSize = "MapSize", MapMiniSize = "MapMiniSize" }
+
+function Map.addHeadings(pages)
+    for _, page in ipairs(type(pages) == "table" and pages or {}) do
+        for _, setting in ipairs(type(page.settings) == "table" and page.settings or {}) do
+            local name = type(setting.name) == "string" and setting.name:match("^ALifeStanceDots%.(.+)$") or nil
+            local heading = name and Map.HEADINGS[name] or nil
+            if heading ~= nil then setting.title = "ALifeStanceDots_" .. heading end
+        end
+    end
+    return pages
+end
+
+-- The in-game admin panel (ISServerSandboxOptionsUI) lays each setting out
+-- under the last and draws no headings: put ours in and move what follows down.
+function Map.headAdminPanel(panel)
+    local names = type(panel) == "table" and panel.settingNames or nil
+    if type(names) ~= "table" or type(names[1]) ~= "string" or not names[1]:find("^ALifeStanceDots%.") then return end
+    local parent = panel.contents or panel   -- where vanilla added the controls
+    local font = UIFont.Large
+    local height = getTextManager():getFontHeight(font)
+    local gap = 8
+    local shift = 0
+    for _, name in ipairs(names) do
+        local label, control = panel.labels[name], panel.controls[name]
+        local heading = Map.HEADINGS[name:match("^ALifeStanceDots%.(.+)$")]
+        if heading ~= nil and label ~= nil and control ~= nil then
+            local text = getText("Sandbox_Title_ALifeStanceDots_" .. heading)
+            local title = ISLabel:new(0, label:getY() + shift + gap, height, text, 1, 1, 1, 1, font, true)
+            title:initialise()
+            parent:addChild(title)
+            title:setX(control:getX() - title:getWidth() / 2)   -- centred on the label/control divide
+            shift = shift + height + gap * 2
+        end
+        if label ~= nil then label:setY(label:getY() + shift) end
+        if control ~= nil then control:setY(control:getY() + shift) end
+    end
+    parent:setScrollHeight(parent:getScrollHeight() + shift)
+end
+
+if ISServerSandboxOptionsUI ~= nil and type(ISServerSandboxOptionsUI.createPanel) == "function" then
+    local original = ISServerSandboxOptionsUI.createPanel
+    function ISServerSandboxOptionsUI:createPanel(page)
+        local panel = original(self, page)
+        pcall(Map.headAdminPanel, panel)
+        return panel
+    end
+end
+
+if ServerSettingsScreen ~= nil and type(ServerSettingsScreen.getSandboxSettingsTable) == "function" then
+    local original = ServerSettingsScreen.getSandboxSettingsTable
+    ServerSettingsScreen.getSandboxSettingsTable = function(...)
+        local pages = original(...)
+        pcall(Map.addHeadings, pages)
+        return pages
+    end
+end
+
+
+-- Icons over heads, as the player and the server set them.
+-- ponytail: Map.read() per frame builds a small table; cache it if it ever shows in a profile.
+function Dots.overheadOn() return Map.read().overhead ~= false end
+
 local function install()
     if Map.installed then return end
     Map.installed = true
+    pcall(Map.lockOptions)
     hook(ISWorldMap, "world map")
     hook(ISMiniMapInner, "minimap", true)
 end
@@ -292,7 +418,11 @@ end
 
 if PZAPI ~= nil and PZAPI.ModOptions ~= nil then
     local o = PZAPI.ModOptions:create("ALifeStanceDots", "IGUI_ALifeStanceDots_Map")
+    -- added first so it sits at the top of the page
+    local overhead = o:addTickBox("overheadEnabled", "IGUI_ALifeStanceDots_Overhead", true,
+        "IGUI_ALifeStanceDots_Overhead_tooltip")
     options = {
+        overhead = overhead,
         enabled = o:addTickBox("mapEnabled", "IGUI_ALifeStanceDots_MapEnabled", true,
             "IGUI_ALifeStanceDots_MapEnabled_tooltip"),
         statuses = o:addMultipleTickBox("mapStatuses", "IGUI_ALifeStanceDots_MapStatuses",

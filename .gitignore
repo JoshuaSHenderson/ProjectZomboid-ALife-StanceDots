@@ -1,3 +1,7 @@
 *.bak
 *.original.md
 __pycache__/
+.testserver/
+.testserver.out
+.testclient*/
+.testclient*.out

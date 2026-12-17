@@ -21,6 +21,7 @@ ALifeStanceDots = Dots
 -- Tuning knobs. Style and height come from the sandbox options
 -- (SandboxVars.ALifeStanceDots) when set; these are the fallbacks.
 Dots.settings = {
+    overhead = true,     -- false: map icons only (Options > Mods wins when the game has it)
     icons = true,        -- false: plain coloured dots
     headHeight = 1.15,   -- tiles above the shell's feet
     size = 16,           -- icon size in UI pixels
@@ -109,10 +110,35 @@ local function factionOf(record)
     return catalog and call(catalog.faction, record.factionId) or nil
 end
 
+-- Mirror of A-Life's Checkpoints (a server module, so absent wherever this
+-- fallback runs): checkpoint factions and outpost guards shoot on sight while
+-- the Outposts_BridgeHostile sandbox option is on.
+local function checkpointsOn()
+    local vars = type(SandboxVars) == "table" and SandboxVars.ALife or nil
+    return type(vars) ~= "table" or vars.Outposts_BridgeHostile ~= false
+end
+
+local function checkpointWord(faction)
+    local general = type(faction) == "table" and faction.general or nil
+    if type(general) ~= "table" or general.checkpoint ~= true then return nil end
+    if not checkpointsOn() then return general.checkpointPeace or "careful" end
+    return type(faction.relations) == "table" and faction.relations.player or "hostile"
+end
+
+local function outpostGuard(record)
+    if not checkpointsOn() then return false end
+    local memory = type(record.memory) == "table" and record.memory or {}
+    if memory.outpostId ~= nil or memory.garrisonPost ~= nil or memory.encounterKind == "outpost" then return true end
+    local faction = factionOf(record)
+    return checkpointWord(faction) ~= nil and type(faction.spawn) == "table" and faction.spawn.natural == false
+end
+
 -- The faction's word toward this player, raw ("allied" kept apart from "friendly").
 local function factionWord(record, player)
     local faction = factionOf(record)
     if type(faction) ~= "table" then return nil end
+    local checkpoint = checkpointWord(faction)
+    if checkpoint ~= nil then return checkpoint end
     local layers = ProjectALife and ProjectALife.RelationLayers or nil
     if layers ~= nil and type(layers.towardPlayer) == "function" then
         return call(layers.towardPlayer, faction, call(layers.professionOf, player))
@@ -121,6 +147,20 @@ local function factionWord(record, player)
     if declared ~= nil then return declared end
     local spawn = type(faction.spawn) == "table" and faction.spawn or {}
     return (spawn.peaceable == true or spawn.friendly == true) and "friendly" or "hostile"
+end
+
+-- A-Life's Fairness.explicitFriend: a faction that names you friendly or allied
+-- does not let its guards shoot first.
+local function explicitFriend(record, player)
+    local layers = ProjectALife and ProjectALife.RelationLayers or nil
+    local faction = factionOf(record)
+    if type(faction) ~= "table" then return false end
+    if layers == nil or type(layers.towardPlayer) ~= "function" then
+        local word = checkpointWord(faction)   -- no layers here: the faction's own word for players
+        return word == "friendly" or word == "allied"
+    end
+    local ok, word, layer = pcall(layers.towardPlayer, faction, call(layers.professionOf, player))
+    return ok and (word == "friendly" or word == "allied") and (layer == "faction" or layer == "profession")
 end
 
 local function reputationStatus(factionId)
@@ -151,6 +191,11 @@ local function fallbackStance(record, player)
     if forced then stance = "friendly" end
     local earned = reputationStatus(record.factionId)
     if earned == "hostile" then return "hostile" end
+    -- ponytail: A-Life lets a guard stand down only behind an experiment flag
+    -- (Relations.guardEarned); a friendly standing is the closest the client sees.
+    if not forced and earned ~= "friendly" and outpostGuard(record) and not explicitFriend(record, player) then
+        return "hostile"
+    end
     if not forced and earned ~= nil and not (earned == "neutral" and stance == "careful") then
         stance = earned
     end
@@ -186,6 +231,9 @@ end
 function Dots.companion(record, player, key)
     local party = ProjectALife and ProjectALife.Party or nil
     if party and call(party.friendly, record, player) == true then return true end
+    -- A-Life 1.5 companions (memory.companion.owner); shared module, so MP clients have it too
+    local companions = ProjectALife and ProjectALife.Companions or nil
+    if companions and call(companions.playerStance, record, player) == "friendly" then return true end
     local memory = type(record.memory) == "table" and record.memory or {}
     local walk = memory.walkWith
     if type(walk) == "table" and walk.key == key then
@@ -267,8 +315,11 @@ function Dots.project(x, y, z, height)
         (IsoUtils.YToScreen(x, y, z + height, 0) - getCameraOffY()) / zoom
 end
 
+-- Icons over heads on? The map module swaps in the player's Mod Options tick.
+function Dots.overheadOn() return Dots.settings.overhead ~= false end
+
 function Dots.render()
-    if ProjectALife == nil then return end
+    if ProjectALife == nil or not Dots.overheadOn() then return end
     local player = getSpecificPlayer(0)
     if player == nil or player:isDead() then return end
 

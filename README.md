@@ -41,9 +41,10 @@ On the map ([Map](#map)):
 Priority, first hit wins: hostile → companion → resident → allied → stance.
 A companion or resident who turns on you goes red.
 
-Works with **Project A-Life 1.4.x** and, optionally, **Project A-Life - Jeem
-Extension** (`ProjectALifeJimmy`), which supplies residents, crew allies and
-"attacking your people".
+Works with **Project A-Life 1.4+** (tested with 1.5.6 on Build 42.23) and,
+optionally, **Project A-Life - Jeem Extension** (`ProjectALifeJimmy`), which
+supplies residents, crew allies and "attacking your people". A-Life 1.5
+companions (`memory.companion.owner`) show as the blue star.
 
 ## How A-Life distinguishes friendly from hostile
 
@@ -91,10 +92,16 @@ So this mod calls `Relations.playerStance` / `hostileToPlayer` /
 `Party.friendly` when they are loaded (singleplayer and host) and falls back to
 steps 1, 2, 4–6 from the mirrored record, the shared `RelationLayers`, the
 network faction catalog and the reputation sync on a multiplayer client.
-Party membership, personal reputation, fairness and timed truces stay
-server-side, so on an MP client a party member shows by faction stance and a
-"careful" fairness NPC may show red. `walkWith` escorts and Jeem residents /
-allies do reach the client.
+Checkpoint factions and outpost guards (A-Life's server-only `Checkpoints`)
+are mirrored from the faction catalog and the `Outposts_BridgeHostile` sandbox
+option, including Fairness's rule that a faction naming you a friend does not
+let its guards shoot first. A-Life 1.5 companions (`memory.companion.owner`)
+come from the shared `ProjectALife.Companions` and show blue.
+Party membership, personal reputation, the rest of fairness and timed truces
+stay server-side, so on an MP client a party member shows by faction stance, a
+"careful" fairness NPC may show red, and a Tower War NPC an admin forced
+friendly shows green. `walkWith` escorts and Jeem residents / allies do reach
+the client.
 
 ## Install
 
@@ -140,29 +147,60 @@ ECJ=/path/to/ecj-3.46.100.jar sh tools/build_viewpoint_jar.sh
 ## Options
 
 Sandbox options, page **A-Life Stance Dots** (new game, or Admin → Sandbox
-Options on a running server; synced to every client):
+Options on a running server; synced to every client). On the New Game screen
+and in the in-game Admin sandbox panel each group has its own heading.
 
-| Option | Default | Notes |
-| --- | --- | --- |
-| Marker style | Icons | **Dots**: one colour per status (allied dark green, resident light blue). **Icons**: the shapes above |
-| Marker height (tiles) | `1.15` | 0.5–3.0 above the NPC's feet |
-| NPCs on the map | on | off hides map icons for everyone |
-| Map range limit (tiles) | `250` | caps each player's map range |
-| Map: only NPCs players have seen | off | forces "Only NPCs you can see" on everyone |
-| Map: residents at any distance | on | off: residents follow the range too |
-| Map (multiplayer): show *status* | on | one per status; multiplayer only, players' own ticks are ignored there |
+Out of the box the server decides everything: each player's Options → Mods →
+A-Life Stance Dots is greyed out until the server hands a setting back.
+
+On/off settings are a dropdown: **On (Enforced)** or **Off (Enforced)** (the same
+for every player, greyed out in their Options → Mods), or **Not Enforced** (each
+player decides in Options → Mods).
+
+| Option | Default |
+| --- | --- |
+| Icons over NPC heads | On (Enforced) |
+| NPCs on the map | On (Enforced) |
+| Map: only NPCs players have seen | Off (Enforced) |
+| Map: residents at any distance | On (Enforced) |
+| Map: Hostile / Careful / Neutral / Friendly / Allied / Your group / Your base's residents | On (Enforced) |
+
+Number settings have a **Server override** tick right under them, on by
+default. Ticked: every player gets the server's number, greyed out in their
+Options → Mods. Unticked: each player picks their own (the map range can still
+not go past the server's).
+
+| Option | Default |
+| --- | --- |
+| Map range (tiles) | 100 |
+| Remember seen NPCs (seconds) | 30 |
+| Death marker (minutes) | 5 |
+| World map icon size | 1.0 |
+| Minimap icon size | 0.75 |
+
+Marker style (dots or icons, default icons) and marker height (default 1.15
+tiles) are always the server's.
+
+Upgrading from 1.4: the map switches and status options were renamed when they
+became dropdowns, so a server that had switched any of them off needs to set
+them again. Every setting starts out forced by the server; set a dropdown to
+Not Enforced, or untick a Server override, to give it back to players.
 
 ## Map
 
 Stance icons on the world map and minimap (`ALifeStanceDotsMap.lua`), drawn
 the same way A-Life NPCs on Map hooks the maps; disable that mod to avoid
-double markers. Each player sets it in **Options → Mods → A-Life Stance Dots**:
+double markers. Each player's settings are in **Options → Mods → A-Life Stance
+Dots**; out of the box the server enforces all of them (see [Options](#options))
+and they are greyed out there until the server sets them to Not Enforced or
+unticks their Server override.
 
 | Option | Default | Notes |
 | --- | --- | --- |
+| Show icons over NPC heads | on | off: map icons only |
 | Show NPCs on the map | on | |
-| NPCs to show on the map | all | per status; singleplayer only, the server decides in multiplayer |
-| Map range (tiles) | `100` | 10–250, capped by the server's limit |
+| NPCs to show on the map | all | per status |
+| Map range (tiles) | `100` | 10–250, capped by the server's map range |
 | Only NPCs you can see | off | line of sight; out of sight they stay where last seen… |
 | Remember seen NPCs (seconds) | `30` | …for this long (5–300) |
 | Always show your residents | on | Jeem residents at any distance; multiplayer: actual location only within 250 tiles of you, last known spot beyond |
@@ -174,6 +212,15 @@ The list refreshes once a second (sightings are noted even with the map
 closed). It reads the whole A-Life registry in singleplayer; a multiplayer
 client only knows the 250 tiles the server mirrors, so a resident past that
 stays at the spot they were last known (it won't follow them or see them die).
+
+**Last known positions.** Project Zomboid only keeps zombies loaded in the
+area around a player, and A-Life NPCs are zombie shells, so they follow the
+same rule. While an NPC is in that loaded area its marker follows it live.
+Once it is outside it, nothing reports where it goes: A-Life keeps the last
+position its shell reported, and that is where the marker stays. It moves
+again once you get close enough for the game to load the NPC, at which point
+it jumps to where the NPC really is. With "Only NPCs you can see" on, markers
+only ever show where you last saw them anyway.
 
 ## Tuning
 
