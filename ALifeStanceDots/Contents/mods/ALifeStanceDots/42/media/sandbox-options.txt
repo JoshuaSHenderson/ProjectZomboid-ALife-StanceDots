@@ -1,5 +1,12 @@
 VERSION = 1,
 
+option ALifeStanceDots.Overhead = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Overhead,
+    _tooltip = ALifeStanceDots.Overhead_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
 option ALifeStanceDots.Style = {
     type = enum, numValues = 2, default = 2,
     page = ALifeStanceDots, translation = ALifeStanceDots.Style,
@@ -13,68 +20,132 @@ option ALifeStanceDots.HeadHeight = {
     _tooltip = ALifeStanceDots.HeadHeight_tooltip,
 }
 
-option ALifeStanceDots.MapEnabled = {
-    type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapEnabled,
-    _tooltip = ALifeStanceDots.MapEnabled_tooltip,
+option ALifeStanceDots.Map = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Map,
+    _tooltip = ALifeStanceDots.Map_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapSeenOnly = {
+    type = enum, numValues = 3, default = 2,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapSeenOnly,
+    _tooltip = ALifeStanceDots.MapSeenOnly_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapResidentsFar = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapResidentsFar,
+    _tooltip = ALifeStanceDots.MapResidentsFar_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapHostile = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapHostile,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapCareful = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapCareful,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapNeutral = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapNeutral,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapFriendly = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapFriendly,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapAllied = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapAllied,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapCompanion = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapCompanion,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
+}
+
+option ALifeStanceDots.MapResident = {
+    type = enum, numValues = 3, default = 1,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapResident,
+    _tooltip = ALifeStanceDots.MapStatus_tooltip,
+    valueTranslation = ALifeStanceDots.Mode,
 }
 
 option ALifeStanceDots.MapMaxRange = {
-    type = integer, min = 10, max = 250, default = 250,
+    type = integer, min = 10, max = 250, default = 100,
     page = ALifeStanceDots, translation = ALifeStanceDots.MapMaxRange,
     _tooltip = ALifeStanceDots.MapMaxRange_tooltip,
 }
 
-option ALifeStanceDots.MapForceLineOfSight = {
-    type = boolean, default = false,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapForceLineOfSight,
-    _tooltip = ALifeStanceDots.MapForceLineOfSight_tooltip,
+option ALifeStanceDots.MapMaxRange_Override = {
+    type = boolean, default = true,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Override,
+    _tooltip = ALifeStanceDots.Override_tooltip,
 }
 
-option ALifeStanceDots.MapResidentsAnywhere = {
-    type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapResidentsAnywhere,
-    _tooltip = ALifeStanceDots.MapResidentsAnywhere_tooltip,
+option ALifeStanceDots.MapMemory = {
+    type = integer, min = 5, max = 300, default = 30,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapMemory,
+    _tooltip = ALifeStanceDots.MapMemory_tooltip,
 }
 
-option ALifeStanceDots.MapShowHostile = {
+option ALifeStanceDots.MapMemory_Override = {
     type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowHostile,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Override,
+    _tooltip = ALifeStanceDots.Override_tooltip,
 }
 
-option ALifeStanceDots.MapShowCareful = {
-    type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowCareful,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+option ALifeStanceDots.MapDeathMinutes = {
+    type = integer, min = 0, max = 30, default = 5,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapDeathMinutes,
+    _tooltip = ALifeStanceDots.MapDeathMinutes_tooltip,
 }
 
-option ALifeStanceDots.MapShowNeutral = {
+option ALifeStanceDots.MapDeathMinutes_Override = {
     type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowNeutral,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Override,
+    _tooltip = ALifeStanceDots.Override_tooltip,
 }
 
-option ALifeStanceDots.MapShowFriendly = {
-    type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowFriendly,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+option ALifeStanceDots.MapSize = {
+    type = double, min = 0.5, max = 3.0, default = 1.0,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapSize,
+    _tooltip = ALifeStanceDots.MapSize_tooltip,
 }
 
-option ALifeStanceDots.MapShowAllied = {
+option ALifeStanceDots.MapSize_Override = {
     type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowAllied,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Override,
+    _tooltip = ALifeStanceDots.Override_tooltip,
 }
 
-option ALifeStanceDots.MapShowCompanion = {
-    type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowCompanion,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+option ALifeStanceDots.MapMiniSize = {
+    type = double, min = 0.25, max = 3.0, default = 0.75,
+    page = ALifeStanceDots, translation = ALifeStanceDots.MapMiniSize,
+    _tooltip = ALifeStanceDots.MapMiniSize_tooltip,
 }
 
-option ALifeStanceDots.MapShowResident = {
+option ALifeStanceDots.MapMiniSize_Override = {
     type = boolean, default = true,
-    page = ALifeStanceDots, translation = ALifeStanceDots.MapShowResident,
-    _tooltip = ALifeStanceDots.MapShow_tooltip,
+    page = ALifeStanceDots, translation = ALifeStanceDots.Override,
+    _tooltip = ALifeStanceDots.Override_tooltip,
 }

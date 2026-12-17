@@ -1,9 +1,11 @@
 {
     "IGUI_ALifeStanceDots_Map": "A-Life Stance Dots",
+    "IGUI_ALifeStanceDots_Overhead": "Show icons over NPC heads",
+    "IGUI_ALifeStanceDots_Overhead_tooltip": "Untick to keep the stance icons on the map and minimap only. Greyed out when the server overrides it.",
     "IGUI_ALifeStanceDots_MapEnabled": "Show NPCs on the map",
     "IGUI_ALifeStanceDots_MapEnabled_tooltip": "Stance icons on the world map and the minimap.",
     "IGUI_ALifeStanceDots_MapStatuses": "NPCs to show on the map",
-    "IGUI_ALifeStanceDots_MapStatuses_tooltip": "Untick a status to hide those NPCs. Same colours as the markers over their heads. Singleplayer only: in multiplayer the server's settings decide.",
+    "IGUI_ALifeStanceDots_MapStatuses_tooltip": "Untick a status to hide those NPCs. Same colours as the markers over their heads. A greyed-out status is set by the server.",
     "IGUI_ALifeStanceDots_Status_hostile": "Hostile (red)",
     "IGUI_ALifeStanceDots_Status_careful": "Careful (orange)",
     "IGUI_ALifeStanceDots_Status_neutral": "Neutral (yellow)",
