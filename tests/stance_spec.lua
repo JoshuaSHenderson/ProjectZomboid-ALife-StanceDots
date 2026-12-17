@@ -288,6 +288,13 @@ local pages = Map.addHeadings({ { settings = { { name = "ALifeStanceDots.Overhea
 local list = pages[1].settings
 assert(list[1].title == "ALifeStanceDots_Overhead" and list[2].title == nil)
 assert(list[3].title == "ALifeStanceDots_MapMaxRange" and list[4].title == nil and list[5].title == nil)
+-- a number that happens to equal a mode value is not forced without its tick
+SandboxVars = { ALifeStanceDots = { MapSize = 1.0, MapDeathMinutes = 2, MapSize_Override = false } }
+assert(not Map.forced("MapSize") and not Map.forced("MapDeathMinutes"))
+SandboxVars.ALifeStanceDots.MapSize_Override = true
+assert(Map.forced("MapSize"))
+SandboxVars = nil
+
 -- shipped defaults: the server decides everything (dropdowns On (Enforced), overrides ticked),
 -- except "only NPCs players have seen", Off (Enforced) to keep every NPC in range on the map
 local OPTFILE = MODFILE:gsub("lua/client/ALifeStanceDots/ALifeStanceDots%.lua$", "sandbox-options.txt")

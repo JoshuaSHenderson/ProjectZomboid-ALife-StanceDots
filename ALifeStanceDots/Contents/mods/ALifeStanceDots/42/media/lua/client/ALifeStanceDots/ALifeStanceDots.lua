@@ -154,7 +154,11 @@ end
 local function explicitFriend(record, player)
     local layers = ProjectALife and ProjectALife.RelationLayers or nil
     local faction = factionOf(record)
-    if layers == nil or type(layers.towardPlayer) ~= "function" or type(faction) ~= "table" then return false end
+    if type(faction) ~= "table" then return false end
+    if layers == nil or type(layers.towardPlayer) ~= "function" then
+        local word = checkpointWord(faction)   -- no layers here: the faction's own word for players
+        return word == "friendly" or word == "allied"
+    end
     local ok, word, layer = pcall(layers.towardPlayer, faction, call(layers.professionOf, player))
     return ok and (word == "friendly" or word == "allied") and (layer == "faction" or layer == "profession")
 end

@@ -70,7 +70,10 @@ end
 function Map.forced(key)
     local vars = sandbox()
     if vars == nil then return false end
-    return vars[key .. "_Override"] == true or forcedValue(vars, key) ~= nil
+    for _, number in pairs(Map.NUMBER_KEYS) do
+        if number == key then return vars[key .. "_Override"] == true end   -- a number is never a mode
+    end
+    return forcedValue(vars, key) ~= nil
 end
 
 -- The server's value where it forces one, otherwise the player's. The map
